@@ -296,6 +296,31 @@ def classify(row, now_ts):
     return out
 
 
+def failure_reason(row, now_ts, size):
+    """First failing exit gate for a position size, or pass/unknown.
+
+    Gate order matches classify(): traded, trader crowd, then liquidity
+    (impact + real-reserve payout cap). Non-pump curve tokens passing the
+    first two gates are unknown, never a guessed liquidity verdict.
+    """
+    if row["last_trade"] is None:
+        return "unknown"
+    if now_ts - row["last_trade"] > 86400:
+        return "not_traded"
+    if row["traders"] is None:
+        return "unknown"
+    if row["traders"] < MIN_TRADERS:
+        return "too_few_traders"
+    if row.get("top_dex") in NONPUMP_BONDING_DEXES:
+        return "unknown"
+    if row.get("effective_liq") is None or row["counter_liq"] is None:
+        return "unknown"
+    if (impact(size, row["effective_liq"]) <= MAX_IMPACT + 1e-12
+            and proceeds(size, row["effective_liq"]) <= row["counter_liq"]):
+        return "pass"
+    return "liquidity_too_thin"
+
+
 def wilson(k, n, z=1.96):
     if n == 0:
         return None
@@ -333,6 +358,15 @@ def summarize(sample, tokens, now_ts):
                            "ci95": wilson(loose_k, len(loose_known))}
     survivors = [r["reserve"] for r, s in zip(found, statuses) if s == "alive" and r["reserve"] is not None]
     cell["median_reserve_alive"] = statistics.median(survivors) if survivors else None
+    # Exit-failure taxonomy by first failing gate. Counts plus the
+    # not-found remainder always sum to sampled.
+    cell["taxonomy"] = {}
+    for s in SIZES:
+        reasons = [failure_reason(r, now_ts, s) for r in found]
+        cell["taxonomy"][f"exit_{s}"] = {
+            k: reasons.count(k) for k in
+            ("pass", "not_traded", "too_few_traders", "liquidity_too_thin", "unknown")}
+        cell["taxonomy"][f"exit_{s}"]["unknown"] += len(sample) - len(found)
     return cell
 
 
@@ -446,7 +480,8 @@ def run(client, slices=8, now=None, rpc=rpc_check):
                         "volume_24h": r["volume_24h"], "traders": r["traders"],
                         "counter_liq": r["counter_liq"], "effective_liq": r["effective_liq"],
                         "depth_method": r["depth_method"], "graduated": r["graduated"],
-                        "top_dex": r["top_dex"],
+                        "top_dex": r["top_dex"], "traded": f["traded"],
+                        "failure_100": failure_reason(r, now.timestamp(), 100),
                         "exit_10": f["exit_10"], "exit_100": f["exit_100"],
                         "exit_1000": f["exit_1000"]})
             print(f"{dex:20} {cohort:4} sampled={cell['sampled']} found={cell['found']}", file=sys.stderr)

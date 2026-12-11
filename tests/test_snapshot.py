@@ -143,5 +143,32 @@ class TestNonPumpUnknown(unittest.TestCase):
         self.assertTrue(any("unknown/insufficient" in w for w in q["warnings"]))
 
 
+class TestFailureTaxonomy(unittest.TestCase):
+    def test_first_failing_gate_order(self):
+        self.assertEqual(s.failure_reason(row(last_trade=NOW - 90000, traders=0), NOW, 100),
+                         "not_traded")
+        self.assertEqual(s.failure_reason(row(traders=3), NOW, 100), "too_few_traders")
+        self.assertEqual(s.failure_reason(
+            row(counter_liq=500.0, effective_liq=500.0), NOW, 100), "liquidity_too_thin")
+        self.assertEqual(s.failure_reason(
+            row(counter_liq=100_000.0, effective_liq=100_000.0), NOW, 100), "pass")
+        self.assertEqual(s.failure_reason(
+            row(top_dex="meteora-dbc", effective_liq=None), NOW, 100), "unknown")
+        self.assertEqual(s.failure_reason(row(last_trade=None), NOW, 100), "unknown")
+    def test_taxonomy_sums_to_sampled(self):
+        sample = {"a": {}, "b": {}, "c": {}, "d": {}}
+        tokens = {
+            "a": row(counter_liq=100_000.0, effective_liq=100_000.0),
+            "b": row(last_trade=NOW - 90000),
+            "c": row(traders=2),
+            # d missing from tokens: counts as unknown, never dropped
+        }
+        cell = s.summarize(sample, tokens, NOW)
+        tax = cell["taxonomy"]["exit_100"]
+        self.assertEqual(sum(tax.values()), 4)
+        self.assertEqual((tax["pass"], tax["not_traded"], tax["too_few_traders"],
+                          tax["unknown"]), (1, 1, 1, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

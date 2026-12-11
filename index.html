@@ -45,6 +45,12 @@ svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);
 @media(max-width:640px){.funnel{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}
 .scrollhint{display:block;font-size:13px;color:var(--muted);margin:6px 2px}}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.taxrow{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:center;margin:8px 0}
+.stack{display:flex;height:22px;border-radius:8px;overflow:hidden;background:var(--panel2)}
+.stack i{display:block;height:100%}
+@media(max-width:640px){.taxrow{grid-template-columns:1fr}}
+.traced{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.traced .card p{margin:6px 0}.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all}
 </style>
 </head>
 <body>
@@ -68,6 +74,12 @@ where exit can be assessed at all: non-pump.fun bonding-curve tokens are unknown
   <button data-size="100" aria-pressed="true">Exit $100</button>
   <button data-size="1000" aria-pressed="false">Exit $1,000</button>
 </div>
+<div class="controls" role="group" aria-label="Impact threshold sensitivity">
+  <span class="small" style="align-self:center">Impact threshold (sensitivity):</span>
+  <button data-impact="0.05" aria-pressed="false">5%</button>
+  <button data-impact="0.10" aria-pressed="true">10% (headline)</button>
+  <button data-impact="0.20" aria-pressed="false">20%</button>
+</div>
 
 <h2>pump.fun funnel</h2>
 <section class="funnel" id="hero" aria-label="pump.fun exit funnel"></section>
@@ -85,6 +97,33 @@ majority, the exit cell shows unknown/insufficient instead of a rate. Graduated 
 CoinGecko's launchpad-completed flag; its meaning differs by launchpad and it is not used to
 assess exit.</p>
 <div id="board"></div>
+
+<h2>Why exits fail</h2>
+<p class="small">First failing gate, in order: not traded in 24h, then fewer than 10 unique
+traders on the top pool, then liquidity too thin (estimated impact above the selected
+threshold, or gross proceeds larger than the pool's real other-side reserves). Unknown =
+gate-passing non-pump.fun bonding-curve tokens whose depth is not exposed. Counts sum to
+n sampled. Cells with n &lt; 30 are suppressed.</p>
+<div id="taxonomy"></div>
+<div class="legend" id="taxonomy-legend"></div>
+
+<h2>Three traced tokens</h2>
+<p class="small">Picked by rule from this snapshot, not by hand: an alive token that still
+fails the $100 exit despite passing the trader gate, the $100 passer with the deepest real
+other-side liquidity, and a graduated token that is already a zombie. Figures are the
+snapshot values; check the address on Solscan.</p>
+<div class="traced" id="traced"></div>
+
+<h2>Download the data</h2>
+<p class="small">Cohort cells and explorer rows exactly as shown, with snapshot timestamp and
+CoinGecko attribution in every file. Recompute us.</p>
+<div class="controls">
+  <button id="dl-cells">Cells CSV</button>
+  <button id="dl-tokens">Tokens CSV</button>
+  <a href="data/snapshot.json" download="exit-door-snapshot.json"><button type="button">Snapshot JSON</button></a>
+  <button id="copy-share">Copy share text</button>
+</div>
+<p class="small" id="dl-note" role="status"></p>
 
 <h2>Traded share by age</h2>
 <p class="small">Share of sampled tokens still traded in the last 24h, by age at snapshot. Each point is a separate birth cohort born on a different day, not the same tokens tracked over time. The rise at 14d/30d is index thinning: older cohorts return far fewer pools, mostly ones still active, so do not read it as tokens recovering.</p>
@@ -114,7 +153,40 @@ Snapshot is static: this page needs no API key. Estimates are not trade quotes; 
 </footer>
 </main>
 <script>
-const state={cohort:"7d",size:100,data:null};
+const state={cohort:"7d",size:100,impact:0.10,data:null};
+const NONPUMP_CURVES=new Set(["meteora-dbc","raydium-launchlab","moonshot","letsbonk-fun"]);
+function wilson(k,n){if(!n)return null;const z=1.96,p=k/n,d=1+z*z/n,
+  c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;
+  return [Math.max(0,c-h),Math.min(1,c+h)]}
+// Recompute one token's exit verdict at an impact threshold from snapshot
+// fields. At 10% this reproduces the pipeline verdicts exactly (checked
+// against every explorer token); the trader gate stands in for the traded
+// gate because >=10 unique 24h traders implies a trade in 24h.
+function exitVerdict(t,size,thr){
+  if(NONPUMP_CURVES.has(t.top_dex))
+    return (t.traders!=null&&t.traders<10)?false:null;
+  if(t.traders==null||t.traders<10)return false;
+  const L=t.effective_liq,ctr=t.counter_liq;
+  if(L==null||ctr==null)return null;
+  return size/(L+size)<=thr+1e-12 && size*L/(L+size)<=ctr;
+}
+function cellTokens(c){return state.data.tokens.filter(t=>t.cohort===c.cohort&&t.launchpad===c.launchpad)}
+function exitStats(c){
+  const ts=cellTokens(c);
+  if(!ts.length)return c.levels["exit_"+state.size];
+  const vs=ts.map(t=>exitVerdict(t,state.size,state.impact));
+  const k=vs.filter(v=>v===true).length,unk=vs.filter(v=>v===null).length,
+        n=vs.length-unk;
+  return {alive:k,n,unknown:unk,rate:n?k/n:null,ci95:wilson(k,n)};
+}
+function taxonomy(c){
+  const ts=cellTokens(c),e=exitStats(c),traded=c.levels.traded.alive;
+  const crowd=ts.filter(t=>(t.traders||0)>=10).length;
+  const notTraded=c.sampled-traded,tooFew=traded-crowd;
+  const thin=Math.max(0,crowd-e.alive-e.unknown);
+  return {pass:e.alive,not_traded:notTraded,too_few_traders:tooFew,
+          liquidity_too_thin:thin,unknown:e.unknown};
+}
 const pct=v=>v==null?"unknown":(v*100).toFixed(1)+"%";
 const usd=v=>v==null?"unknown":"$"+Number(v).toLocaleString("en-US",{maximumFractionDigits:0});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -123,13 +195,13 @@ const COLORS={"pump-fun":"#35d0a5","meteora-dbc":"#5aa9ff","raydium-launchlab":"
 function cells(){return state.data.cells.filter(c=>c.cohort===state.cohort)}
 function renderHero(){
   const c=state.data.cells.find(c=>c.launchpad==="pump-fun"&&c.cohort===state.cohort);
-  const t=c.levels.traded,a=c.status.alive,e=c.levels["exit_"+state.size],loose=c.alive_loose;
+  const t=c.levels.traded,a=c.status.alive,e=exitStats(c),loose=c.alive_loose;
   const card=(label,v,k,n,sub)=>`<div class="card"><div class="small">${label}</div>
      <div class="big">${pct(v)}</div><div class="small">${k} of n=${n} pump.fun tokens, age ${state.cohort}${sub||""}</div></div>`;
   document.getElementById("hero").innerHTML=
     card("Traded in last 24h",t.rate,t.alive,t.n)+'<div class="arrow" aria-hidden="true">→</div>'+
     card("Alive (reserve ≥ $1k, volume ≥ $100)",a.rate,a.count,a.n)+'<div class="arrow" aria-hidden="true">→</div>'+
-    card(`Pass $${state.size.toLocaleString()} exit test`,e.rate,e.alive,e.n,
+    card(`Pass $${state.size.toLocaleString()} exit test (${Math.round(state.impact*100)}% impact${state.impact===0.10?", headline":", sensitivity"})`,e.rate,e.alive,e.n,
          ` · 95% CI ${e.ci95?pct(e.ci95[0])+"–"+pct(e.ci95[1]):"unknown"}`);
   document.getElementById("defstrip").innerHTML=
     `<b>Why our alive rate reads low:</b> our bar needs 24h volume ≥ $100. Under the looser bar
@@ -140,7 +212,7 @@ function renderHero(){
 function ci(v){return v&&v.ci95?` <span class="small">[${pct(v.ci95[0])}–${pct(v.ci95[1])}]</span>`:""}
 function renderBoard(){
   const rows=cells().map(c=>{
-    const e=c.levels["exit_"+state.size],ins=c.sampled<30;
+    const e=exitStats(c),ins=c.sampled<30;
     if(ins)return `<tr><td><span class="dot" style="background:${COLORS[c.launchpad]||"#888"}"></span>${esc(c.launchpad)} <span class="tag">insufficient data</span></td>
     <td>${c.sampled}</td><td colspan="8" style="text-align:left">— rates suppressed (n &lt; 30)</td></tr>`;
     const unk=e.unknown??(c.sampled-e.n);
@@ -155,7 +227,7 @@ function renderBoard(){
     <td>${pct(c.levels.traded.rate)}</td>
     ${exitCell}<td>${c.status.alive.count>=5?usd(c.median_reserve_alive):"—"} <span class="small">(n=${c.status.alive.count} alive)</span></td><td>${c.graduated}</td></tr>`}).join("");
   document.getElementById("board").innerHTML=`<p class="scrollhint">Swipe the table sideways →</p><div class="tablewrap"><table><thead><tr><th>Launchpad</th><th>n sampled</th>
-   <th>Alive</th><th>Zombie</th><th>Dead</th><th>Traded 24h</th><th><span class="sr-only">Exit rate bar</span></th><th>Exit $${state.size.toLocaleString()} est.</th>
+   <th>Alive</th><th>Zombie</th><th>Dead</th><th>Traded 24h</th><th><span class="sr-only">Exit rate bar</span></th><th>Exit $${state.size.toLocaleString()} est. (${Math.round(state.impact*100)}% impact)</th>
    <th>Median reserve (alive)</th><th>Graduated (flag)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function renderDecay(){
@@ -200,6 +272,92 @@ function renderExplorer(){
    <td>${esc(t.launchpad)}</td><td class="${esc(t.status||"")}">${esc(t.status||"unknown")}</td>
    <td>${usd(t.reserve)}</td><td>${usd(t.volume_24h)}</td><td>${t.traders??"unknown"}</td>
    <td>${yn(t.exit_10)}</td><td>${yn(t.exit_100)}</td><td>${yn(t.exit_1000)}</td><td>${esc(t.top_dex||"unknown")}</td></tr>`).join("")}</tbody></table></div>`;
+}
+const TAX=[["pass","Pass exit","#35d0a5"],["not_traded","Not traded 24h","#3a4358"],
+  ["too_few_traders","Too few traders (<10)","#f5b84c"],
+  ["liquidity_too_thin","Liquidity too thin","#f26d6d"],["unknown","Unknown","#c792ea"]];
+function renderTaxonomy(){
+  const rows=cells().filter(c=>c.sampled>=30).map(c=>{
+    const tax=taxonomy(c),total=Object.values(tax).reduce((a,b)=>a+b,0);
+    const segs=TAX.filter(([k])=>tax[k]>0).map(([k,label,col])=>
+      `<i style="width:${tax[k]/total*100}%;background:${col}" title="${label}: ${tax[k]} of ${total}"></i>`).join("");
+    const counts=TAX.map(([k,label])=>`${label} ${tax[k]}`).join(" · ");
+    return `<div class="taxrow"><div><span class="dot" style="background:${COLORS[c.launchpad]||"#888"}"></span>${esc(c.launchpad)}
+      <div class="small">n=${c.sampled}, exit $${state.size.toLocaleString()}, ${Math.round(state.impact*100)}% impact</div></div>
+      <div><div class="stack" role="img" aria-label="${esc(c.launchpad)} exit failure taxonomy: ${esc(counts)}">${segs}</div>
+      <div class="small">${esc(counts)}</div></div></div>`}).join("");
+  document.getElementById("taxonomy").innerHTML=rows||
+    '<p class="small">No cell with n ≥ 30 in this cohort.</p>';
+  document.getElementById("taxonomy-legend").innerHTML=
+    TAX.map(([k,label,col])=>`<span><span class="dot" style="background:${col}"></span>${label}</span>`).join("");
+}
+function impactPct(t,size){return t.effective_liq==null?"unknown":
+  (size/(t.effective_liq+size)*100).toFixed(1)+"%"}
+function tracedCard(role,t,why){
+  if(!t)return `<div class="card"><div class="small">${role}</div><p>None in this snapshot.</p></div>`;
+  const yn=v=>v==null?"unknown":v?"pass":"fail";
+  return `<div class="card"><div class="small">${role}</div>
+   <h3 style="margin:4px 0">${esc(t.symbol||"?")} <span class="small">${esc(t.name||"")}</span></h3>
+   <p class="small">${esc(t.launchpad)} · age ${t.cohort} cohort · status <span class="${esc(t.status||"")}">${esc(t.status||"unknown")}</span>
+   · top DEX ${esc(t.top_dex||"unknown")}${t.graduated?" · graduated (flag)":""}</p>
+   <p class="small">Reserve ${usd(t.reserve)} · volume 24h ${usd(t.volume_24h)} · traders 24h ${t.traders??"unknown"}
+   · real other-side liquidity ${usd(t.counter_liq)}</p>
+   <p class="small">Exit $10 ${yn(t.exit_10)} · $100 ${yn(t.exit_100)} (est. impact ${impactPct(t,100)})
+   · $1,000 ${yn(t.exit_1000)} (est. impact ${impactPct(t,1000)})</p>
+   <p>${why}</p>
+   <p class="mono"><a href="https://solscan.io/token/${esc(t.address)}" rel="noopener">${esc(t.address)}</a></p></div>`;
+}
+function renderTraced(){
+  const ts=state.data.tokens,byCounter=(a,b)=>(b.counter_liq||0)-(a.counter_liq||0);
+  const aliveFails=ts.filter(t=>t.status==="alive"&&t.exit_100===false&&(t.traders||0)>=10).sort(byCounter)[0];
+  const bestPass=ts.filter(t=>t.exit_100===true).sort(byCounter)[0];
+  const gradZombie=ts.filter(t=>t.graduated&&t.status==="zombie")
+    .sort((a,b)=>(b.reserve||0)-(a.reserve||0))[0];
+  const none1000=!ts.some(t=>t.exit_1000===true);
+  document.getElementById("traced").innerHTML=
+    tracedCard("Alive, crowded, still cannot exit $100",aliveFails,
+      "Meets the survival bar and the trader gate, yet the $100 sale fails on liquidity. Alive is not exitable.")+
+    tracedCard("Deepest $100 passer in the explorer",bestPass,
+      none1000?"Even the deepest real other-side liquidity among $100 passers does not pass $1,000. No explorer token passes the $1,000 exit test in this snapshot."
+              :"The strongest exit candidate in the explorer by real other-side liquidity.")+
+    tracedCard("Graduated, already a zombie",gradZombie,
+      "Completed its launchpad curve, yet 24h volume is under the $100 alive bar. Graduation is not survival.");
+}
+function csvCell(v){if(v==null)return "";const s=String(v);
+  return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function downloadCsv(name,rows){
+  const text=rows.map(r=>r.map(csvCell).join(",")).join("\n")+"\n";
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  document.getElementById("dl-note").textContent="Downloaded "+name;
+}
+function wireDownloads(){
+  const d=state.data,stamp=d.generated_at,attr=d.attribution;
+  document.getElementById("dl-cells").onclick=()=>{
+    const head=["launchpad","cohort","sampled","found","coverage","graduated",
+      "traded_k","traded_n","alive_k","alive_n","zombie_k","dead_k","alive_loose_k",
+      "exit_10_k","exit_10_n","exit_10_unknown","exit_100_k","exit_100_n","exit_100_unknown",
+      "exit_1000_k","exit_1000_n","exit_1000_unknown","median_reserve_alive",
+      "snapshot_generated_at","attribution"];
+    const rows=d.cells.map(c=>[c.launchpad,c.cohort,c.sampled,c.found,c.coverage,c.graduated,
+      c.levels.traded.alive,c.levels.traded.n,c.status.alive.count,c.status.alive.n,
+      c.status.zombie.count,c.status.dead.count,c.alive_loose.count,
+      ...[10,100,1000].flatMap(s=>[c.levels["exit_"+s].alive,c.levels["exit_"+s].n,c.levels["exit_"+s].unknown]),
+      c.median_reserve_alive,stamp,attr]);
+    downloadCsv("exit-door-cells.csv",[head,...rows])};
+  document.getElementById("dl-tokens").onclick=()=>{
+    const cols=["address","symbol","name","launchpad","cohort","age_h","status","reserve",
+      "volume_24h","traders","counter_liq","effective_liq","depth_method","graduated",
+      "top_dex","exit_10","exit_100","exit_1000"];
+    const rows=d.tokens.map(t=>[...cols.map(k=>t[k]),stamp,attr]);
+    downloadCsv("exit-door-tokens.csv",[[...cols,"snapshot_generated_at","attribution"],...rows])};
+  document.getElementById("copy-share").onclick=async()=>{
+    const c=d.cells.find(c=>c.launchpad==="pump-fun"&&c.cohort==="7d");
+    const text=`Exit Door: of ${c.sampled} pump.fun tokens aged 7d, ${pct(c.levels.traded.rate)} still traded in 24h, ${pct(c.status.alive.rate)} were alive, and only ${c.levels.exit_100.alive} (${pct(c.levels.exit_100.rate)}) passed a $100 exit test. Still trading is not being able to leave. Data powered by CoinGecko API, snapshot ${stamp}.`;
+    try{await navigator.clipboard.writeText(text);
+      document.getElementById("dl-note").textContent="Share text copied.";
+    }catch(e){document.getElementById("dl-note").textContent=text}};
 }
 function renderMethod(){
   const d=state.data,r=d.rules;
@@ -247,17 +405,27 @@ function renderMethod(){
   only the assessed subset, mostly tokens that already graduated to an AMM. That subset is
   selected, not a cohort sample, so the rate is conditional and not comparable with the
   pump.fun cohort rate.</p>
+  <p><b>Sensitivity and taxonomy.</b> The 5%/20% impact toggle recomputes exit verdicts in
+  the browser from snapshot effective depth, real other-side reserves, and trader counts;
+  at 10% it reproduces the pipeline verdicts for every explorer token. The failure taxonomy
+  assigns each token its first failing gate (not traded, too few traders, liquidity too thin,
+  unknown) and sums to n sampled. Headline rates stay at the 10% threshold.</p>
   <p><b>Quality.</b> Gate passed: ${d.quality.passed}. API calls this snapshot: ${d.api_calls}.
   Solana RPC check: ${d.solana_rpc_check.exist}/${d.solana_rpc_check.checked} sampled pool accounts exist on mainnet.</p>
   ${d.quality.warnings.length?`<p><b>Warnings.</b></p><ul>${d.quality.warnings.map(w=>`<li class="small">${esc(w)}</li>`).join("")}</ul>`:""}`;
 }
-function render(){renderHero();renderBoard();renderDecay();renderExplorer()}
+function render(){renderHero();renderBoard();renderTaxonomy();renderDecay();renderExplorer()}
 document.querySelectorAll("[data-cohort]").forEach(b=>b.onclick=()=>{
   state.cohort=b.dataset.cohort;
   document.querySelectorAll("[data-cohort]").forEach(x=>x.setAttribute("aria-pressed",x===b));render()});
 document.querySelectorAll("[data-size]").forEach(b=>b.onclick=()=>{
   state.size=+b.dataset.size;
-  document.querySelectorAll("[data-size]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderHero();renderBoard()});
+  document.querySelectorAll("[data-size]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  renderHero();renderBoard();renderTaxonomy()});
+document.querySelectorAll("[data-impact]").forEach(b=>b.onclick=()=>{
+  state.impact=+b.dataset.impact;
+  document.querySelectorAll("[data-impact]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  renderHero();renderBoard();renderTaxonomy()});
 ["q","f-launchpad","f-status"].forEach(id=>document.getElementById(id).addEventListener("input",renderExplorer));
 let decayResize;addEventListener("resize",()=>{clearTimeout(decayResize);
   decayResize=setTimeout(()=>{if(state.data)renderDecay()},150)});
@@ -270,7 +438,7 @@ fetch("data/snapshot.json").then(r=>{if(!r.ok)throw new Error(r.status);return r
   document.getElementById("insights").innerHTML=d.insights.map(i=>`<li>${esc(i)}</li>`).join("");
   const sel=document.getElementById("f-launchpad");
   [...new Set(d.tokens.map(t=>t.launchpad))].forEach(lp=>sel.insertAdjacentHTML("beforeend",`<option>${esc(lp)}</option>`));
-  renderMethod();render();
+  renderMethod();renderTraced();wireDownloads();render();
 }).catch(e=>{document.getElementById("freshness").textContent="Snapshot failed to load: "+e.message});
 </script>
 </body>

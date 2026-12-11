@@ -103,6 +103,28 @@ without an API key. A STALE badge appears when the snapshot is over 12h old.
 - A run that fails the quality gate (coverage < 90% on a reportable cell)
   does not overwrite the snapshot.
 
+## Why exits fail, traced tokens, downloads
+
+- **Failure taxonomy** (first failing gate, counts sum to n sampled):
+  pump.fun 7d at $100 exit — pass 2, not traded 463, too few traders 15,
+  liquidity too thin 0, unknown 0 (n=480). At $1,000 the same cohort is
+  pass 0, not traded 463, too few traders 15, liquidity too thin 2.
+  The binding constraint at 7d is the trader gate, not price impact.
+  pump.fun 30d at $100: pass 3, not traded 191, too few traders 35,
+  liquidity too thin 2, unknown 0 (n=231).
+- **Sensitivity**: the 5%/10%/20% impact toggle recomputes verdicts in the
+  browser from snapshot depth, real other-side reserves, and trader counts.
+  At 10% it reproduces the pipeline verdicts for every explorer token.
+  pump.fun 7d $100 pass count is 2 at all three thresholds; 30d moves
+  2 → 3 → 4. Headline rates stay at 10%.
+- **Three traced tokens**, picked by rule from the snapshot (alive but
+  fails $100 despite the trader gate; deepest $100 passer; graduated
+  zombie), with Solscan links. No explorer token passes $1,000 exit.
+- **Downloads**: cohort cells CSV, explorer tokens CSV, and the full
+  snapshot JSON from the page, each carrying the snapshot timestamp and
+  CoinGecko attribution. A copy-share-text button generates the funnel
+  post from the snapshot numbers.
+
 ## Limits
 
 - A sample, not a census. Each hourly slice takes the first page of pools in
