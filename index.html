@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exit Door — Solana Launchpad Tokens: Still Trading Is Not Being Able to Leave</title>
+<meta name="description" content="Of Solana launchpad tokens aged 7 and 30 days, how many still trade, and how many pass an estimated exit test? Data powered by CoinGecko API.">
+<style>
+:root{--bg:#0b0e13;--panel:#12161f;--panel2:#171c28;--line:#232a3a;--text:#e8ecf4;--muted:#93a0b8;--accent:#35d0a5;--warn:#f5b84c;--bad:#f26d6d;--blue:#5aa9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.12;margin:8px 0}
+h2{font-size:22px;margin:36px 0 10px}h3{font-size:16px;margin:20px 0 8px}
+p{color:var(--muted);max-width:72ch}.small{font-size:13px;color:var(--muted)}
+.kicker{color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.big{font-size:44px;font-weight:800;line-height:1}.big small{font-size:18px;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;font:inherit}
+button[aria-pressed="true"]{background:var(--accent);color:#06231a;border-color:var(--accent);font-weight:700}
+.tablewrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+table{width:max-content;min-width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-size:12.5px;position:relative}
+.bar{height:10px;background:var(--panel2);border-radius:6px;min-width:54px;position:relative}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input::placeholder{color:var(--muted);opacity:1}
+.controls input{flex:1 1 220px}.controls select{flex:1 1 150px}
+#method p{max-width:88ch}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:6px}
+.tag{display:block;width:max-content;margin-top:3px;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+.alive{color:var(--accent)}.zombie{color:var(--warn)}.dead{color:var(--bad)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--warn);color:#231600;font-weight:700;font-size:12px}
+input,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+a{color:var(--blue)}footer{margin-top:48px;border-top:1px solid var(--line);padding-top:16px}
+svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.funnel{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:8px;align-items:stretch;margin:20px 0 8px}
+.arrow{align-self:center;color:var(--muted);font-size:22px}
+.strip{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:8px 0 4px}
+.scrollhint{display:none}
+@media(max-width:640px){.funnel{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}
+.scrollhint{display:block;font-size:13px;color:var(--muted);margin:6px 2px}}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+</style>
+</head>
+<body>
+<main>
+<div class="kicker">Exit Door · Solana launchpads · 7 &amp; 30 days later</div>
+<h1>Still trading is not the same as being able to leave.</h1>
+<p>We sampled tokens born on Solana launchpads and checked their current top pool:
+how many still trade, how many meet the survival bar, and how many pass an
+<b>exit-door test</b> — selling a $10 / $100 / $1,000 position within an estimated
+10% price impact, with the payout fitting inside the pool's real reserves and
+at least 10 unique traders in 24h on the top pool. Cohort-level exit rates at retail position sizes,
+where exit can be assessed at all: non-pump.fun bonding-curve tokens are unknown (below).</p>
+<p class="small" id="freshness">Loading snapshot…</p>
+
+<div class="controls" role="group" aria-label="Cohort age">
+  <button data-cohort="7d" aria-pressed="true">Age 7d cohort</button>
+  <button data-cohort="30d" aria-pressed="false">Age 30d cohort</button>
+</div>
+<div class="controls" role="group" aria-label="Position size">
+  <button data-size="10" aria-pressed="false">Exit $10</button>
+  <button data-size="100" aria-pressed="true">Exit $100</button>
+  <button data-size="1000" aria-pressed="false">Exit $1,000</button>
+</div>
+
+<h2>pump.fun funnel</h2>
+<section class="funnel" id="hero" aria-label="pump.fun exit funnel"></section>
+<div class="strip small" id="defstrip"></div>
+
+<h2>Survival board by launchpad</h2>
+<p class="small">Alive = top-pool reserve ≥ $1,000 and 24h volume ≥ $100. Zombie = reserve ≥ $1,000 but volume &lt; $100.
+Dead = reserve &lt; $1,000. Reserve includes the token side of the pool, so it is not sellable liquidity by itself.
+Alive and exit rates show 95% Wilson intervals. Cells with n &lt; 30 are labelled insufficient data and are not ranked.
+Exit is <b>unknown</b> for a token still on a non-pump.fun bonding curve (Meteora DBC,
+Raydium LaunchLab, Moonshot, LetsBonk) that passes the traded/trader gates, because its curve
+depth is not exposed; unknowns are excluded from the exit rate. Tokens failing those gates are
+certain fails and counted. Where fewer than 30 tokens could be assessed, or unknowns are the
+majority, the exit cell shows unknown/insufficient instead of a rate. Graduated (flag) is
+CoinGecko's launchpad-completed flag; its meaning differs by launchpad and it is not used to
+assess exit.</p>
+<div id="board"></div>
+
+<h2>Traded share by age</h2>
+<p class="small">Share of sampled tokens still traded in the last 24h, by age at snapshot. Each point is a separate birth cohort born on a different day, not the same tokens tracked over time. The rise at 14d/30d is index thinning: older cohorts return far fewer pools, mostly ones still active, so do not read it as tokens recovering.</p>
+<div id="decay"></div>
+<div class="legend" id="decay-legend"></div>
+
+<h2>What the data says</h2>
+<ul id="insights"></ul>
+
+<h2>Token explorer</h2>
+<div class="controls">
+  <input id="q" type="search" placeholder="Search symbol or address" aria-label="Search tokens">
+  <select id="f-launchpad" aria-label="Filter launchpad"><option value="">All launchpads</option></select>
+  <select id="f-status" aria-label="Filter status">
+    <option value="">All statuses</option><option>alive</option><option>zombie</option><option>dead</option>
+  </select>
+</div>
+<p class="small" id="explorer-count"></p>
+<div id="explorer"></div>
+
+<h2>How we measured</h2>
+<div class="card" id="method"></div>
+
+<footer>
+<p class="small"><a href="https://www.coingecko.com/en/api/" rel="noopener">Data powered by CoinGecko API</a>.
+Snapshot is static: this page needs no API key. Estimates are not trade quotes; see limits above.</p>
+</footer>
+</main>
+<script>
+const state={cohort:"7d",size:100,data:null};
+const pct=v=>v==null?"unknown":(v*100).toFixed(1)+"%";
+const usd=v=>v==null?"unknown":"$"+Number(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const COLORS={"pump-fun":"#35d0a5","meteora-dbc":"#5aa9ff","raydium-launchlab":"#f5b84c","moonshot":"#c792ea","letsbonk-fun":"#f26d6d"};
+
+function cells(){return state.data.cells.filter(c=>c.cohort===state.cohort)}
+function renderHero(){
+  const c=state.data.cells.find(c=>c.launchpad==="pump-fun"&&c.cohort===state.cohort);
+  const t=c.levels.traded,a=c.status.alive,e=c.levels["exit_"+state.size],loose=c.alive_loose;
+  const card=(label,v,k,n,sub)=>`<div class="card"><div class="small">${label}</div>
+     <div class="big">${pct(v)}</div><div class="small">${k} of n=${n} pump.fun tokens, age ${state.cohort}${sub||""}</div></div>`;
+  document.getElementById("hero").innerHTML=
+    card("Traded in last 24h",t.rate,t.alive,t.n)+'<div class="arrow" aria-hidden="true">→</div>'+
+    card("Alive (reserve ≥ $1k, volume ≥ $100)",a.rate,a.count,a.n)+'<div class="arrow" aria-hidden="true">→</div>'+
+    card(`Pass $${state.size.toLocaleString()} exit test`,e.rate,e.alive,e.n,
+         ` · 95% CI ${e.ci95?pct(e.ci95[0])+"–"+pct(e.ci95[1]):"unknown"}`);
+  document.getElementById("defstrip").innerHTML=
+    `<b>Why our alive rate reads low:</b> our bar needs 24h volume ≥ $100. Under the looser bar
+     used by some survival dashboards (reserve ≥ $1,000 and any 24h volume), pump.fun age ${state.cohort}
+     alive would be ${pct(loose.rate)} (${loose.count} of n=${loose.n}) instead of ${pct(a.rate)}.
+     Same tokens, stricter bar. Exit is stricter still: impact, real-reserve payout cap, and ≥10 traders. Funnel stages are separate tests, not nested subsets: a zombie can pass exit, an alive token can fail it.`;
+}
+function ci(v){return v&&v.ci95?` <span class="small">[${pct(v.ci95[0])}–${pct(v.ci95[1])}]</span>`:""}
+function renderBoard(){
+  const rows=cells().map(c=>{
+    const e=c.levels["exit_"+state.size],ins=c.sampled<30;
+    if(ins)return `<tr><td><span class="dot" style="background:${COLORS[c.launchpad]||"#888"}"></span>${esc(c.launchpad)} <span class="tag">insufficient data</span></td>
+    <td>${c.sampled}</td><td colspan="8" style="text-align:left">— rates suppressed (n &lt; 30)</td></tr>`;
+    const unk=e.unknown??(c.sampled-e.n);
+    const exitCell=(e.n<30||unk>c.sampled/2)
+      ? `<td colspan="2" style="text-align:left">unknown <span class="tag">insufficient assessed</span>
+         <span class="small">n=${e.n} assessed, ${unk} unknown</span></td>`
+      : `<td><div class="bar"><i style="width:${e.rate==null?0:Math.min(100,e.rate*100)}%"></i></div></td>
+         <td>${pct(e.rate)}${ci(e)}${unk?` <span class="small">n=${e.n} assessed, ${unk} unknown</span>`:""}</td>`;
+    return `<tr><td><span class="dot" style="background:${COLORS[c.launchpad]||"#888"}"></span>${esc(c.launchpad)}</td>
+    <td>${c.sampled}</td><td>${pct(c.status.alive.rate)}${ci(c.status.alive)}</td>
+    <td>${pct(c.status.zombie.rate)}</td><td>${pct(c.status.dead.rate)}</td>
+    <td>${pct(c.levels.traded.rate)}</td>
+    ${exitCell}<td>${c.status.alive.count>=5?usd(c.median_reserve_alive):"—"} <span class="small">(n=${c.status.alive.count} alive)</span></td><td>${c.graduated}</td></tr>`}).join("");
+  document.getElementById("board").innerHTML=`<p class="scrollhint">Swipe the table sideways →</p><div class="tablewrap"><table><thead><tr><th>Launchpad</th><th>n sampled</th>
+   <th>Alive</th><th>Zombie</th><th>Dead</th><th>Traded 24h</th><th><span class="sr-only">Exit rate bar</span></th><th>Exit $${state.size.toLocaleString()} est.</th>
+   <th>Median reserve (alive)</th><th>Graduated (flag)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function renderDecay(){
+  const ages=["1d","3d","7d","14d","30d"];
+  const cw=document.getElementById("decay").clientWidth||900;
+  const W=Math.max(340,Math.min(1048,cw)),H=W<560?260:300,P=46;
+  let ymax=0.1;
+  for(const lp of Object.keys(COLORS))for(const a of ages){
+    const c=state.data.cells.find(c=>c.launchpad===lp&&c.cohort===a);
+    if(c&&c.sampled>=30&&c.levels.traded.rate!=null)ymax=Math.max(ymax,Math.ceil(c.levels.traded.rate*20)/20);}
+  const x=i=>P+i*(W-2*P)/(ages.length-1),y=v=>H-P-(v/ymax)*(H-2*P);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cohort decay chart">`;
+  for(const f of [0,.25,.5,.75,1]){const g=f*ymax;
+    s+=`<line x1="${P}" x2="${W-P}" y1="${y(g)}" y2="${y(g)}" stroke="#232a3a"/><text x="2" y="${y(g)+4}" fill="#93a0b8" font-size="12">${Math.round(g*100)}%</text>`;}
+  ages.forEach((a,i)=>s+=`<text x="${x(i)-10}" y="${H-14}" fill="#93a0b8" font-size="13">${a}</text>`);
+  const legend=[];
+  for(const lp of Object.keys(COLORS)){
+    const pts=ages.map((a,i)=>{const c=state.data.cells.find(c=>c.launchpad===lp&&c.cohort===a);
+      return c&&c.sampled>=30&&c.levels.traded.rate!=null?{i,v:c.levels.traded.rate,n:c.sampled}:null}).filter(Boolean);
+    if(pts.length<2)continue;
+    s+=`<polyline fill="none" stroke="${COLORS[lp]}" stroke-width="2.5" points="${pts.map(p=>x(p.i)+","+y(p.v)).join(" ")}"/>`;
+    for(const p of pts)s+=`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="4" fill="${COLORS[lp]}"><title>${lp} ${ages[p.i]}: ${pct(p.v)} traded (n=${p.n})</title></circle>`;
+    legend.push(`<span><span class="dot" style="background:${COLORS[lp]}"></span>${lp}</span>`);
+  }
+  document.getElementById("decay").innerHTML=s+"</svg>";
+  document.getElementById("decay-legend").innerHTML=legend.join("")+'<span>Only cells with n ≥ 30 are plotted.</span>';
+}
+function renderExplorer(){
+  const q=document.getElementById("q").value.toLowerCase(),
+        lp=document.getElementById("f-launchpad").value,
+        st=document.getElementById("f-status").value;
+  const rows=state.data.tokens.filter(t=>t.cohort===state.cohort
+    &&(!lp||t.launchpad===lp)&&(!st||t.status===st)
+    &&(!q||(t.symbol||"").toLowerCase().includes(q)||t.address.toLowerCase().includes(q)))
+    .sort((a,b)=>(b.reserve||0)-(a.reserve||0));
+  document.getElementById("explorer-count").textContent=
+    `${rows.length>200?`Showing first 200 of ${rows.length}`:`${rows.length}`} tokens (age ${state.cohort} cohort, sorted by top-pool reserve). Exit is unknown while the top pool is a non-pump.fun bonding curve; assessed tokens use virtual-depth impact plus a real-reserve payout cap. See method below.`;
+  const yn=v=>v==null?"unknown":v?"yes":"no";
+  document.getElementById("explorer").innerHTML=`<p class="scrollhint">Swipe the table sideways →</p><div class="tablewrap"><table><thead><tr><th>Token</th><th>Launchpad</th><th>Status</th>
+   <th>Reserve</th><th>Volume 24h</th><th>Traders 24h</th><th>Exit $10</th><th>Exit $100</th><th>Exit $1,000</th><th>Top DEX</th></tr></thead>
+   <tbody>${rows.slice(0,200).map(t=>`<tr><td>${esc(t.symbol||"?")} <span class="small">${esc(t.address.slice(0,6))}…</span></td>
+   <td>${esc(t.launchpad)}</td><td class="${esc(t.status||"")}">${esc(t.status||"unknown")}</td>
+   <td>${usd(t.reserve)}</td><td>${usd(t.volume_24h)}</td><td>${t.traders??"unknown"}</td>
+   <td>${yn(t.exit_10)}</td><td>${yn(t.exit_100)}</td><td>${yn(t.exit_1000)}</td><td>${esc(t.top_dex||"unknown")}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function renderMethod(){
+  const d=state.data,r=d.rules;
+  document.getElementById("method").innerHTML=`
+  <p><b>Sampling.</b> For each launchpad and age cohort, birth pools were sampled from the CoinGecko
+  onchain megafilter (network <code>solana</code>) in ${r.slices_per_cohort} one-hour slices across a 24-hour
+  birth window (so the 7d cohort was born 7–8 days before the snapshot), taking the first page of pools per slice
+  (20 per slice in this snapshot). Busy launchpads hit that cap, so their sample clusters near each hour boundary;
+  small launchpads in older cohorts are whatever pools the index still returns. Cross-launchpad
+  comparison therefore mixes two sampling regimes, favouring small launchpads. Status is read per token from its current top pool, so graduated tokens are followed to
+  their new pool. Unknown values are shown as unknown, never counted as dead.</p>
+  <p><b>Survival.</b> Alive = reserve ≥ ${usd(r.min_reserve_usd)} and 24h volume ≥ ${usd(r.min_volume_24h_usd)};
+  zombie = reserve ≥ ${usd(r.min_reserve_usd)} but volume below that; dead = reserve below ${usd(r.min_reserve_usd)}.
+  Reserve includes the token side of the pool, so a large reserve can sit next to almost no other-side liquidity.</p>
+  <p><b>Exit-door estimate.</b> Selling $S into effective depth $L gives constant-product impact
+  S/(L+S). Bonding curves price off virtual reserves, so L is virtual depth: for pump.fun,
+  price × (real token balance + 279.9M virtual token offset from the published curve constants;
+  pump.fun tokens whose supply/balance do not fit those constants fall back to token-side value);
+  for AMM top pools, real other-side liquidity. For other launchpad curves (Meteora DBC, Raydium
+  LaunchLab, Moonshot, LetsBonk) exit is <b>unknown</b>: CoinGecko does not expose their virtual
+  depth, and cross-validation showed the token-side proxy understates impact, so those tokens are
+  counted as neither pass nor fail and are excluded from exit rates (numerator and denominator).
+  A non-pump token is assessed only once its top pool is an AMM pool with real other-side
+  liquidity, under the same model as a graduated pump.fun token; a graduated flag alone is not
+  enough if the top pool is still the curve. Board exit cells with fewer than ${r.min_sample}
+  assessed tokens show unknown/insufficient instead of a rate.
+  A token passes when it traded in 24h, has ≥ ${r.min_unique_traders_24h} unique traders on its top pool,
+  estimated impact ≤ ${r.max_price_impact*100}%, <b>and</b> gross proceeds fit inside the pool's
+  real other-side reserves. That last gate matters: a bonding curve cannot pay out more than its
+  real reserves, even when an aggregator quotes the sale. Revalidation on 11 Dec 2026 against
+  public Jupiter quotes (10 pump.fun tokens, qa/exit-door-revalidation.md in the repo) put new
+  $100 impact within ~1.7–2.3 points of quoted impact on SOL-quoted curves, versus 66–91 points
+  of overstatement under the old real-reserve formula. A second cross-validation on 10 fresh
+  tokens (qa/round2-cross-validation.md) found a wider 1.9–4.5 point gap on pump.fun curves, so
+  modelled impact reads a few points optimistic; fees are not modelled. That second round is
+  also why non-pump curve exit is unknown rather than estimated: one LaunchLab token modelled
+  at 5.6% impact quoted at 11.2% on Jupiter, a false pass.
+  Fees, sell restrictions, and routing through other pools are not modelled.
+  This is an estimate, not a quote.</p>
+  <p><b>Limits.</b> A sample, not a census: each hourly slice takes the newest pools in that hour.
+  Older cohorts return far fewer pools from the index for some launchpads, so those cells fall below
+  n=${r.min_sample} and are labelled insufficient data; rates are conditional on pools the index still returns.
+  Unique wallets are not unique people. Point-in-time status, not continuous tracking.
+  Where a non-pump exit rate is shown at all (younger Meteora DBC cohorts), its denominator is
+  only the assessed subset, mostly tokens that already graduated to an AMM. That subset is
+  selected, not a cohort sample, so the rate is conditional and not comparable with the
+  pump.fun cohort rate.</p>
+  <p><b>Quality.</b> Gate passed: ${d.quality.passed}. API calls this snapshot: ${d.api_calls}.
+  Solana RPC check: ${d.solana_rpc_check.exist}/${d.solana_rpc_check.checked} sampled pool accounts exist on mainnet.</p>
+  ${d.quality.warnings.length?`<p><b>Warnings.</b></p><ul>${d.quality.warnings.map(w=>`<li class="small">${esc(w)}</li>`).join("")}</ul>`:""}`;
+}
+function render(){renderHero();renderBoard();renderDecay();renderExplorer()}
+document.querySelectorAll("[data-cohort]").forEach(b=>b.onclick=()=>{
+  state.cohort=b.dataset.cohort;
+  document.querySelectorAll("[data-cohort]").forEach(x=>x.setAttribute("aria-pressed",x===b));render()});
+document.querySelectorAll("[data-size]").forEach(b=>b.onclick=()=>{
+  state.size=+b.dataset.size;
+  document.querySelectorAll("[data-size]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderHero();renderBoard()});
+["q","f-launchpad","f-status"].forEach(id=>document.getElementById(id).addEventListener("input",renderExplorer));
+let decayResize;addEventListener("resize",()=>{clearTimeout(decayResize);
+  decayResize=setTimeout(()=>{if(state.data)renderDecay()},150)});
+
+fetch("data/snapshot.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+  state.data=d;
+  const t=new Date(d.generated_at),stale=(Date.now()-t)>12*3600*1000;
+  document.getElementById("freshness").innerHTML=
+    `Snapshot ${t.toLocaleString("en-GB",{timeZone:"UTC"})} UTC ${stale?'<span class="badge">STALE</span>':""} · Data powered by CoinGecko API`;
+  document.getElementById("insights").innerHTML=d.insights.map(i=>`<li>${esc(i)}</li>`).join("");
+  const sel=document.getElementById("f-launchpad");
+  [...new Set(d.tokens.map(t=>t.launchpad))].forEach(lp=>sel.insertAdjacentHTML("beforeend",`<option>${esc(lp)}</option>`));
+  renderMethod();render();
+}).catch(e=>{document.getElementById("freshness").textContent="Snapshot failed to load: "+e.message});
+</script>
+</body>
+</html>
