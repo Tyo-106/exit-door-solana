@@ -204,6 +204,10 @@ of pool accounts is also checked directly on Solana mainnet with
 
 ## Screenshots
 
-_To add before submission (2–4, from the live demo)._
+![Exit Door hero and pump.fun funnel](screenshots/hero-desktop.png)
+
+![Exit Door full dashboard](screenshots/full-desktop.png)
+
+![Exit Door on mobile](screenshots/hero-mobile.png)
 
 Data powered by [CoinGecko API](https://www.coingecko.com/en/api/)
