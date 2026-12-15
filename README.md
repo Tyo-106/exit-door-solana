@@ -17,34 +17,32 @@ Media track), from 1 Dec 2026. The exit-door test and survival definitions
 were designed for this project; the snapshot pipeline and static frontend in
 this repo were built during the hackathon window.
 
-## Latest snapshot (11 Dec 2026, 10:47 UTC)
+## Latest snapshot (15 Dec 2026, 09:16 UTC)
 
-- 3,960 token-cohort observations across 25 launchpad × cohort cells; 825 tokens in the
-  7d/30d explorer. Quality gate passed; 88/88 sampled pool accounts verified
+- 4,064 token-cohort observations across 25 launchpad × cohort cells; 944 tokens in the
+  7d/30d explorer. Quality gate passed; 76/76 sampled pool accounts verified
   found to exist on Solana mainnet via RPC (existence only, not market-data
   correctness).
-- pump.fun age 7d funnel (n=480): 3.5% traded in the last 24h → 1.0% alive
-  (reserve ≥ $1,000 and volume ≥ $100) → 0.4% passed the $100 exit test
-  (2 tokens). Exit $10: 0.4% (2 tokens). Exit $1,000: 0.
-- pump.fun age 30d (n=231): 17.3% traded, 4.3% alive, 1.3% passed $100 exit
-  (3 tokens). The higher 30d rates are conditional on pools the index still
-  returns — see Limits. They are not evidence that tokens recover with age.
+- pump.fun age 7d funnel (n=480): 4.8% traded in the last 24h → 2.3% alive
+  (reserve ≥ $1,000 and volume ≥ $100) → 0.8% passed the $100 exit test
+  (4 tokens). Exit $10: 0.8% (4 tokens). Exit $1,000: 0.
+- pump.fun age 30d (n=273): 13.6% traded, 3.7% alive, 0.4% passed $100 exit
+  (1 token). The higher 30d traded rate is conditional on pools the index
+  still returns, see Limits. It is not evidence that tokens recover with age.
 - Why our alive rate reads low: under the looser bar some survival
   dashboards use (reserve ≥ $1,000 and any 24h volume), pump.fun 7d alive
-  would be 3.3% (16/480) and 30d 16.9% (39/231), instead of 1.0% and 4.3%.
+  would be 11.0% (53/480) and 30d 13.9% (38/273), instead of 2.3% and 3.7%.
   Same tokens, stricter bar.
-- Non-pump exit at 7d: Meteora DBC 0/50 and Raydium LaunchLab 0/38 assessed
-  passed $100 exit (1 Raydium token unknown). Most curve tokens are certain
-  fails on the traded/trader gates; only gate-passing curve tokens are
-  unknown. The previous snapshot's Raydium 7d "2.4% passed" was one false
-  pass from the removed token-side proxy.
+- Non-pump exit at 7d: Meteora DBC 0/69 and Raydium LaunchLab 0/112 assessed
+  passed $100 exit (2 Meteora DBC tokens unknown). Most curve tokens are
+  certain fails on the traded/trader gates; only gate-passing curve tokens
+  are unknown.
 - Older cohorts for non-pump.fun launchpads return very few pools from the
-  index (e.g. Meteora DBC 30d n=5), so those cells are labelled
+  index (e.g. Meteora DBC 30d n=0), so those cells are labelled
   "insufficient data" in the UI and are never ranked.
-- Fixing the impact model (virtual depth, below) barely moved the pump.fun
-  7d headline: $100 exit stayed 2/480. The binding constraint is the trader
-  gate (only 2 of 480 tokens had ≥10 top-pool traders in 24h, and both
-  passed), then real reserves, not price impact. That is the finding.
+- The binding constraint is the trader gate, not price impact: only 4 of
+  480 pump.fun 7d tokens had ≥10 top-pool traders in 24h, and all 4 passed
+  the $100 exit test. That is the finding.
 
 Every number above is in `data/snapshot.json`; rerunning the pipeline below
 regenerates the method on live data, so numbers will move. No sample or fabricated data is shipped.
@@ -106,17 +104,17 @@ without an API key. A STALE badge appears when the snapshot is over 12h old.
 ## Why exits fail, traced tokens, downloads
 
 - **Failure taxonomy** (first failing gate, counts sum to n sampled):
-  pump.fun 7d at $100 exit — pass 2, not traded 463, too few traders 15,
+  pump.fun 7d at $100 exit — pass 4, not traded 457, too few traders 19,
   liquidity too thin 0, unknown 0 (n=480). At $1,000 the same cohort is
-  pass 0, not traded 463, too few traders 15, liquidity too thin 2.
+  pass 0, not traded 457, too few traders 19, liquidity too thin 4.
   The binding constraint at 7d is the trader gate, not price impact.
-  pump.fun 30d at $100: pass 3, not traded 191, too few traders 35,
-  liquidity too thin 2, unknown 0 (n=231).
+  pump.fun 30d at $100: pass 1, not traded 236, too few traders 34,
+  liquidity too thin 2, unknown 0 (n=273).
 - **Sensitivity**: the 5%/10%/20% impact toggle recomputes verdicts in the
   browser from snapshot depth, real other-side reserves, and trader counts.
   At 10% it reproduces the pipeline verdicts for every explorer token.
-  pump.fun 7d $100 pass count is 2 at all three thresholds; 30d moves
-  2 → 3 → 4. Headline rates stay at 10%.
+  pump.fun 7d $100 pass count is 4 at all three thresholds; 30d is 1 at
+  all three. Headline rates stay at 10%.
 - **Three traced tokens**, picked by rule from the snapshot (alive but
   fails $100 despite the trader gate; deepest $100 passer; graduated
   zombie), with Solscan links. No explorer token passes $1,000 exit.
@@ -135,7 +133,7 @@ without an API key. A STALE badge appears when the snapshot is over 12h old.
   regimes and favours small launchpads. Wilson intervals assume random
   sampling, so true uncertainty is wider than shown.
 - Age cohorts are separate birth days, not one cohort tracked over time.
-  Traded share rises again at 14d/30d (pump.fun 17.0%/17.3% vs 3.5% at 7d)
+  Traded share rises again at 14d/30d (pump.fun 13.2%/13.6% vs 4.8% at 7d)
   because the index returns far fewer, mostly still-active old pools.
   That is index thinning plus birth-day conditions, not recovery.
 - Funnel stages are separate tests, not nested subsets: exit does not
@@ -170,7 +168,7 @@ without an API key. A STALE badge appears when the snapshot is over 12h old.
   with $1.01M token-side value modelled at ~0% impact versus 24.7% quoted.
   That is why non-pump curve exit is now unknown rather than estimated
   (decision 11 Dec 2026). The pump.fun headline mostly uses the
-  virtual-reserve derivation; 113 of 711 pump.fun explorer tokens fall back
+  virtual-reserve derivation; 48 of 753 pump.fun explorer tokens fall back
   to token-side value (none of them passes $100 exit, so the headline count
   is unaffected). The same round found the opposite error on a
   thin AMM top pool (Bunda: 27.1% modelled vs 8.0% quoted, because the
